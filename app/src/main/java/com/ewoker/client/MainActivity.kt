@@ -1,15 +1,13 @@
 package com.ewoker.client
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,240 +16,282 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
-private val Bg = Color(0xFF080D16)
-private val Panel = Color(0xFF111B2A)
-private val Panel2 = Color(0xFF172438)
-private val Cyan = Color(0xFF16D9F5)
-private val Muted = Color(0xFF9BAEC6)
+private val Bg = Color(0xFF080B0F)
+private val Panel = Color(0xFF121A22)
+private val Panel2 = Color(0xFF192630)
+private val Cyan = Color(0xFF00C7D9)
+private val MainText = Color(0xFFF1F6F7)
+private val Muted = Color(0xFF91A1AA)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("ewoker_settings", MODE_PRIVATE)
-        setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Cyan, background = Bg, surface = Panel,
-                    onBackground = Color.White, onSurface = Color.White
-                )
-            ) {
-                EwokerApp(
-                    read = { key, fallback -> prefs.getBoolean(key, fallback) },
-                    save = { key, value -> prefs.edit().putBoolean(key, value).apply() }
-                )
-            }
-        }
+        setContent { EwokerApp() }
     }
 }
 
-data class NavItem(val title: String, val icon: ImageVector)
+private data class Page(val title: String, val icon: ImageVector, val subtitle: String)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EwokerApp(read: (String, Boolean) -> Boolean, save: (String, Boolean) -> Unit) {
-    val context = LocalContext.current
+private fun EwokerApp() {
     val pages = listOf(
-        NavItem("Home", Icons.Default.Home),
-        NavItem("Mods", Icons.Default.Extension),
-        NavItem("HUD", Icons.Default.Dashboard),
-        NavItem("Visuals", Icons.Default.Palette),
-        NavItem("Performance", Icons.Default.Bolt),
-        NavItem("Resource Packs", Icons.Default.Inventory2),
-        NavItem("Settings", Icons.Default.Settings),
-        NavItem("About", Icons.Default.Info)
+        Page("Home", Icons.Default.Home, "Your client dashboard"),
+        Page("Mods", Icons.Default.Extension, "Local client preferences"),
+        Page("HUD", Icons.Default.Dashboard, "HUD preferences"),
+        Page("Visuals", Icons.Default.Visibility, "Visual preferences"),
+        Page("Performance", Icons.Default.Speed, "Performance preferences"),
+        Page("Resource Packs", Icons.Default.Collections, "Pack preferences"),
+        Page("Settings", Icons.Default.Settings, "App configuration"),
+        Page("About", Icons.Default.Info, "About EwokerClient")
     )
-    var selected by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableStateOf("Home") }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
-    Row(Modifier.fillMaxSize().background(Bg)) {
-        Column(
-            Modifier.width(94.dp).fillMaxHeight().background(Color(0xFF0B1421))
-                .padding(vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                Modifier.size(52.dp).background(
-                    Brush.linearGradient(listOf(Cyan, Color(0xFF0877B8))), RoundedCornerShape(17.dp)
-                ), contentAlignment = Alignment.Center
-            ) {
-                Text("E", fontSize = 31.sp, fontWeight = FontWeight.Black, color = Color(0xFF06101B))
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Cyan, background = Bg, surface = Panel,
+        onPrimary = Color.Black, onSurface = MainText
+    )) {
+        ModalNavigationDrawer(
+            drawerState = drawer,
+            drawerContent = {
+                ModalDrawerSheet(drawerContainerColor = Panel) {
+                    Spacer(Modifier.height(22.dp))
+                    Image(
+                        painter = painterResource(R.drawable.ewoker_logo),
+                        contentDescription = "EwokerClient logo",
+                        modifier = Modifier.size(116.dp).align(Alignment.CenterHorizontally)
+                    )
+                    Text(
+                        "EWOKERCLIENT",
+                        color = MainText,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 18.dp)
+                    )
+                    HorizontalDivider(color = Color(0xFF293741))
+                    pages.forEach { page ->
+                        NavigationDrawerItem(
+                            label = { Text(page.title) },
+                            icon = { Icon(page.icon, contentDescription = null) },
+                            selected = selected == page.title,
+                            onClick = {
+                                selected = page.title
+                                scope.launch { drawer.close() }
+                            },
+                            colors = NavigationDrawerItemDefaults.colors(
+                                selectedContainerColor = Color(0xFF12343A),
+                                selectedIconColor = Cyan,
+                                selectedTextColor = MainText,
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            ),
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        )
+                    }
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text("EWOKER", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White)
-            Text("CLIENT", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Cyan)
-            Spacer(Modifier.height(24.dp))
-            pages.forEachIndexed { index, item ->
-                val active = selected == index
+        ) {
+            Scaffold(
+                containerColor = Bg,
+                topBar = {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text("EwokerClient", color = MainText, fontWeight = FontWeight.Bold)
+                                Text(selected, color = Muted, fontSize = 11.sp)
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { scope.launch { drawer.open() } }) {
+                                Icon(Icons.Default.Menu, contentDescription = "Menu", tint = MainText)
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = {
+                                val intent = context.packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")
+                                if (intent != null) context.startActivity(intent)
+                                else Toast.makeText(context, "Minecraft Bedrock was not found", Toast.LENGTH_SHORT).show()
+                            }) {
+                                Icon(Icons.Default.SportsEsports, contentDescription = "Open Minecraft", tint = Cyan)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Bg)
+                    )
+                }
+            ) { inset ->
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 3.dp)
-                        .background(if (active) Color(0xFF123A50) else Color.Transparent, RoundedCornerShape(13.dp))
-                        .clickable { selected = index }.padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier.fillMaxSize().padding(inset)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Icon(item.icon, null, tint = if (active) Cyan else Muted, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Text(item.title, fontSize = 9.sp, color = if (active) Color.White else Muted, maxLines = 1)
+                    when (selected) {
+                        "Home" -> HomePage { selected = it }
+                        "About" -> AboutPage()
+                        "Settings" -> SettingsPage()
+                        else -> PreferencePage(selected, pages.first { it.title == selected }.subtitle)
+                    }
+                    Text(
+                        "EwokerClient • Bedrock companion",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp)
+                    )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Text("v1.0.0", color = Muted, fontSize = 10.sp)
-            Text("1.21.50", color = Cyan, fontSize = 10.sp)
         }
+    }
+}
 
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
+@Composable
+private fun HomePage(openPage: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            shape = RoundedCornerShape(24.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Play Better. Win More.", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Text("BEDROCK  •  ANDROID  •  BEDWARS", color = Muted, fontSize = 10.sp)
-                }
-                Box(Modifier.size(10.dp).background(Cyan, CircleShape))
-            }
-            Spacer(Modifier.height(16.dp))
-            Box(
-                Modifier.fillMaxWidth().background(
-                    Brush.horizontalGradient(listOf(Color(0xFF102C49), Color(0xFF123C56), Color(0xFF111B2A))),
-                    RoundedCornerShape(20.dp)
-                ).padding(18.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column {
-                    Text("EWOKER CLIENT", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(if (selected == 0) "BedWars Edition" else pages[selected].title,
-                        color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Minecraft Bedrock 1.21.50 • Android", color = Muted, fontSize = 11.sp)
+                Image(
+                    painter = painterResource(R.drawable.ewoker_logo),
+                    contentDescription = "EwokerClient logo",
+                    modifier = Modifier.size(176.dp)
+                )
+                Text("EWOKERCLIENT", color = MainText, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("BEDROCK COMPANION", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(8.dp))
+                Text("A clean space for your client preferences.", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Text("CLIENT SECTIONS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        val tiles = listOf(
+            Triple("Mods", Icons.Default.Extension, "Client preferences"),
+            Triple("HUD", Icons.Default.Dashboard, "HUD options"),
+            Triple("Visuals", Icons.Default.Visibility, "Visual options"),
+            Triple("Performance", Icons.Default.Speed, "Performance options")
+        )
+        tiles.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { tile ->
+                    Card(
+                        onClick = { openPage(tile.first) },
+                        colors = CardDefaults.cardColors(containerColor = Panel2),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Icon(tile.second, contentDescription = null, tint = Cyan, modifier = Modifier.size(25.dp))
+                            Text(tile.first, color = MainText, fontWeight = FontWeight.Bold)
+                            Text(tile.third, color = Muted, fontSize = 10.sp)
+                        }
+                    }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            when (selected) {
-                0 -> {
-                    SectionTitle("Quick Settings", Icons.Default.Tune)
-                    SettingToggle("Enable Client UI", "Enable the EwokerClient settings profile", "client_ui", true, read, save)
-                    SettingToggle("Compact Interface", "Use a tighter settings layout", "compact_ui", false, read, save)
-                    Spacer(Modifier.height(14.dp))
-                    SectionTitle("Quick Actions", Icons.Default.RocketLaunch)
-                    ActionCard("Launch Minecraft", "Open Minecraft Bedrock", Icons.Default.PlayArrow) {
-                        val launch = context.packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")
-                        if (launch != null) context.startActivity(launch)
-                        else context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.mojang.minecraftpe")))
-                    }
-                    ActionCard("Minecraft App Info", "Open Android app settings", Icons.Default.AppSettingsAlt) {
-                        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:com.mojang.minecraftpe"))
-                        context.startActivity(intent)
-                    }
-                }
-                1 -> {
-                    SectionTitle("Client Modules", Icons.Default.Extension)
-                    SettingToggle("Keystrokes HUD", "Module preference only; requires in-game integration", "mod_keystrokes", false, read, save)
-                    SettingToggle("CPS Counter", "Module preference only; requires in-game integration", "mod_cps", false, read, save)
-                    SettingToggle("Ping Display", "Module preference only; requires in-game integration", "mod_ping", false, read, save)
-                    SettingToggle("Armor HUD", "Module preference only; requires in-game integration", "mod_armor", false, read, save)
-                    SettingToggle("Toggle Sprint", "Module preference only; requires in-game integration", "mod_sprint", false, read, save)
-                }
-                2 -> {
-                    SectionTitle("HUD Preferences", Icons.Default.Dashboard)
-                    SettingToggle("Show FPS Preference", "Saved in this app; not injected into Minecraft", "hud_fps", true, read, save)
-                    SettingToggle("Show Coordinates Preference", "Saved in this app; not injected into Minecraft", "hud_coords", false, read, save)
-                    SettingToggle("Show CPS Preference", "Saved in this app; not injected into Minecraft", "hud_cps", true, read, save)
-                    SettingToggle("Show Ping Preference", "Saved in this app; not injected into Minecraft", "hud_ping", true, read, save)
-                }
-                3 -> {
-                    SectionTitle("Visual Preferences", Icons.Default.Palette)
-                    SettingToggle("Minimal Particles", "Preference for a compatible resource pack", "visual_particles", true, read, save)
-                    SettingToggle("Custom Crosshair Pack", "Preference for a compatible resource pack", "visual_crosshair", true, read, save)
-                    SettingToggle("Low Fire Overlay", "Preference for a compatible resource pack", "visual_fire", true, read, save)
-                    SettingToggle("Clean Sky Pack", "Preference for a compatible resource pack", "visual_sky", false, read, save)
-                }
-                4 -> {
-                    SectionTitle("Performance Preferences", Icons.Default.Bolt)
-                    SettingToggle("Performance Profile", "Use performance-oriented pack settings where supported", "perf_profile", true, read, save)
-                    SettingToggle("Reduced Particles", "Preference for a compatible resource pack", "perf_particles", true, read, save)
-                    SettingToggle("Simple Visual Effects", "Preference for a compatible resource pack", "perf_effects", true, read, save)
-                    InfoCard("These switches save your preferences in EwokerClient. They do not change Minecraft engine settings directly.")
-                }
-                5 -> {
-                    SectionTitle("Resource Packs", Icons.Default.Inventory2)
-                    InfoCard("Resource packs are installed and enabled from Minecraft Settings → Storage → Resource Packs. This first build does not modify Minecraft files.")
-                    ActionCard("Open Minecraft", "Go to Minecraft to manage your packs", Icons.Default.OpenInNew) {
-                        context.packageManager.getLaunchIntentForPackage("com.mojang.minecraftpe")?.let { context.startActivity(it) }
-                    }
-                }
-                6 -> {
-                    SectionTitle("Application Settings", Icons.Default.Settings)
-                    SettingToggle("Animations", "Animate app interface elements", "setting_animations", true, read, save)
-                    SettingToggle("Remember Preferences", "Keep switches after closing the app", "setting_remember", true, read, save)
-                    InfoCard("Language: English\nTheme: Dark Cyan\nApp version: 1.0.0")
-                }
-                else -> {
-                    SectionTitle("About EwokerClient", Icons.Default.Info)
-                    InfoCard("EwokerClient is an independent companion settings app for Minecraft Bedrock Android.\n\nTarget version: 1.21.50\nEdition: BedWars\nVersion: 1.0.0\n\nNot affiliated with Flarial or Mojang.")
-                }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF10282D)), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Info, contentDescription = null, tint = Cyan)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Preferences are saved locally. This app does not inject code into Minecraft or modify its internal files.",
+                    color = MainText, fontSize = 11.sp
+                )
             }
-            Spacer(Modifier.height(22.dp))
-            Text("EWOKERCLIENT  •  MADE FOR BEDWARS", color = Muted, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
-fun SectionTitle(title: String, icon: ImageVector) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
-        Icon(icon, null, tint = Cyan, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(9.dp))
-        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+private fun PreferencePage(title: String, subtitle: String) {
+    val options = when (title) {
+        "Mods" -> listOf("Compact interface", "Quick settings shortcut", "Show coordinates preference")
+        "HUD" -> listOf("FPS display preference", "Ping display preference", "Minimal HUD layout")
+        "Visuals" -> listOf("Dark interface", "Cyan accent", "Reduced animations")
+        "Performance" -> listOf("Low animation mode", "Battery-friendly interface", "Reduce visual effects")
+        "Resource Packs" -> listOf("Remember selected pack", "Pack reminders", "Compatibility notes")
+        else -> listOf("Enable option", "Show notifications")
     }
-}
-
-@Composable
-fun SettingToggle(
-    title: String, description: String, key: String, default: Boolean,
-    read: (String, Boolean) -> Boolean, save: (String, Boolean) -> Unit
-) {
-    var checked by remember(key) { mutableStateOf(read(key, default)) }
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 9.dp)
-            .background(Panel, RoundedCornerShape(15.dp)).padding(horizontal = 14.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Spacer(Modifier.height(3.dp))
-            Text(description, color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        PageHeader(title, subtitle)
+        options.forEachIndexed { index, label ->
+            PreferenceSwitch("pref_${title}_$index", label, index == 0)
         }
-        Switch(checked = checked, onCheckedChange = {
-            checked = it
-            save(key, it)
-        }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Cyan))
     }
 }
 
 @Composable
-fun ActionCard(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 9.dp).background(Panel2, RoundedCornerShape(15.dp))
-            .clickable(onClick = onClick).padding(15.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, tint = Cyan, modifier = Modifier.size(25.dp))
-        Spacer(Modifier.width(13.dp))
-        Column {
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(subtitle, color = Muted, fontSize = 10.sp)
+private fun SettingsPage() {
+    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        PageHeader("Settings", "Customize the EwokerClient app")
+        PreferenceSwitch("notifications", "App notifications", true)
+        PreferenceSwitch("haptics", "Haptic feedback", false)
+        PreferenceSwitch("compact_layout", "Compact layout", false)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("APP VERSION", color = Muted, fontSize = 10.sp)
+                Text("1.1.0 • Android", color = MainText, fontWeight = FontWeight.Bold)
+            }
         }
-        Spacer(Modifier.weight(1f))
-        Icon(Icons.Default.ChevronRight, null, tint = Muted)
     }
 }
 
 @Composable
-fun InfoCard(text: String) {
-    Text(text, color = Muted, fontSize = 12.sp, lineHeight = 19.sp,
-        modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(15.dp)).padding(16.dp))
+private fun AboutPage() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Image(painterResource(R.drawable.ewoker_logo), contentDescription = "EwokerClient logo", modifier = Modifier.size(190.dp))
+        Text("EwokerClient", color = MainText, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text("Minecraft Bedrock companion app", color = Cyan, fontSize = 12.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+            Text(
+                "EwokerClient is a companion settings interface. Preferences are stored locally. In-game features require supported integrations such as resource packs or documented APIs.",
+                color = Muted, modifier = Modifier.padding(17.dp), fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = MainText, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun PreferenceSwitch(key: String, label: String, defaultValue: Boolean) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ewoker_preferences", 0) }
+    var checked by remember(key) { mutableStateOf(prefs.getBoolean(key, defaultValue)) }
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = MainText, modifier = Modifier.weight(1f), fontSize = 13.sp)
+            Switch(
+                checked = checked,
+                onCheckedChange = {
+                    checked = it
+                    prefs.edit().putBoolean(key, it).apply()
+                },
+                colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = Cyan)
+            )
+        }
+    }
 }
